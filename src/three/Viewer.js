@@ -301,7 +301,17 @@ export class Viewer {
     el.addEventListener('pointerdown', (e) => {
       this.labelTap = onTap
       e.preventDefault()
-      this.renderer.domElement.dispatchEvent(new PointerEvent('pointerdown', e))
+      const canvas = this.renderer.domElement
+      canvas.dispatchEvent(new PointerEvent('pointerdown', e))
+      // The browser holds a touch on the element it started on, and the
+      // controls capture only the first finger: without this a second finger
+      // landing on a label never lifts for the canvas, and rotating and
+      // pinching freeze
+      try {
+        canvas.setPointerCapture(e.pointerId)
+      } catch {
+        // the pointer already lifted
+      }
     })
     el.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -764,6 +774,13 @@ export class Viewer {
       if (e.key === 'Escape' && this.measuring) this.measure.cancel()
     }
     window.addEventListener('keydown', this.onKey)
+    // Safety net: a finger the controls track that lifts anywhere but the
+    // canvas is lifted there too, so a stray one never freezes the camera
+    this.onStrayUp = (e) => {
+      if (e.target !== el && this.controls._pointers?.includes(e.pointerId)) el.dispatchEvent(new PointerEvent(e.type, e))
+    }
+    window.addEventListener('pointerup', this.onStrayUp, true)
+    window.addEventListener('pointercancel', this.onStrayUp, true)
     const ray = new THREE.Raycaster()
     const ndc = new THREE.Vector2()
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -941,6 +958,8 @@ export class Viewer {
   dispose() {
     this.disposed = true
     window.removeEventListener('keydown', this.onKey)
+    window.removeEventListener('pointerup', this.onStrayUp, true)
+    window.removeEventListener('pointercancel', this.onStrayUp, true)
     cancelAnimationFrame(this.raf)
     this.resizeObserver.disconnect()
     this.controls.dispose()
