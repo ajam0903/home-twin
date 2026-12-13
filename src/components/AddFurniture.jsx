@@ -102,13 +102,21 @@ function Thinking({ what }) {
 }
 
 // One field for everything: type a description, paste a link (or an image),
-// or attach a photo with the camera button. Enter sends. What was sent stays
+// or attach a photo with the camera button (on a phone it takes one, and the
+// button beside it picks one from the library). Enter sends. What was sent stays
 // in the field while Claude reads, and after an error to try again.
 // action: the send button's words, [idle, while Claude works]
 function PromptBox({ id, state, onSend, action, placeholder = 'Describe, paste a link or attach a photo' }) {
   const input = useRef(null)
+  const camera = useRef(null)
+  const [touch] = useState(() => window.matchMedia?.('(any-pointer: coarse)').matches ?? false)
   const [text, setText] = useState('')
   const [file, setFile] = useState(null)
+  const pick = (e) => {
+    const f = e.target.files?.[0]
+    if (f) setFile(f)
+    e.target.value = ''
+  }
   const [preview, setPreview] = useState(null)
   const reading = state.step === 'reading'
 
@@ -165,24 +173,31 @@ function PromptBox({ id, state, onSend, action, placeholder = 'Describe, paste a
           }}
         />
         <div className="prompt-actions">
-          <button type="button" className="icon-btn ghost" onClick={() => input.current?.click()} aria-label="Attach a photo" title="Attach a photo" disabled={reading}>
-            <Icon.camera width={18} height={18} />
-          </button>
+          <span className="prompt-attach">
+            {/* on a phone or tablet the camera button opens the camera, and a second one the photo library */}
+            <button
+              type="button"
+              className="icon-btn ghost"
+              onClick={() => (touch ? camera : input).current?.click()}
+              aria-label={touch ? 'Take a photo' : 'Attach a photo'}
+              title={touch ? 'Take a photo' : 'Attach a photo'}
+              disabled={reading}
+            >
+              <Icon.camera width={18} height={18} />
+            </button>
+            {touch && (
+              <button type="button" className="icon-btn ghost" onClick={() => input.current?.click()} aria-label="Choose a photo" title="Choose a photo" disabled={reading}>
+                <Icon.image width={18} height={18} />
+              </button>
+            )}
+          </span>
           <button type="submit" className="btn prompt-send" disabled={reading || (!text.trim() && !file)}>
             {reading ? action[1] : action[0]}
           </button>
         </div>
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) setFile(f)
-            e.target.value = ''
-          }}
-        />
+        <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
+        {/* capture: straight to the back camera (Android's photo picker has no camera option of its own) */}
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
       </form>
       {reading && <Thinking what={state.what} />}
       {state.step === 'error' && <p className="photo-error">{state.message}</p>}

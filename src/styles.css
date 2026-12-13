@@ -1813,6 +1813,10 @@ details.collapsible[open] summary {
   justify-content: space-between;
   padding: 2px 6px 6px;
 }
+.prompt-attach {
+  display: flex;
+  gap: 2px;
+}
 .prompt-actions .icon-btn.ghost {
   width: 36px;
   height: 36px;
