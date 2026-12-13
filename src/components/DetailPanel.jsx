@@ -174,7 +174,7 @@ function FloorOverview({ level, furniture, onSelect }) {
   )
 }
 
-// Edit one piece: name, size in inches, rotation; drag it in the 3D view to move it
+// Edit one piece: name, size in inches, rotation (45 degree steps); drag it in the 3D view to move it
 function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onChange, onDelete }) {
   const room = roomAt(piece.level, piece.x, piece.y)
   const set = (patch) => onChange?.(piece.id, patch)
@@ -242,10 +242,10 @@ function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onCh
         </div>
       </div>
       <div className="button-row">
-        <button type="button" className="btn" onClick={() => set({ rot: ((piece.rot ?? 0) + 270) % 360 })}>
+        <button type="button" className="btn" onClick={() => set({ rot: ((piece.rot ?? 0) + 315) % 360 })}>
           Rotate left
         </button>
-        <button type="button" className="btn" onClick={() => set({ rot: ((piece.rot ?? 0) + 90) % 360 })}>
+        <button type="button" className="btn" onClick={() => set({ rot: ((piece.rot ?? 0) + 45) % 360 })}>
           Rotate right
         </button>
         {wall && (

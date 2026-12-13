@@ -43,10 +43,11 @@ export const DEFAULT_FURNITURE = [
   { id: 'island-stool-2', kind: 'stool', name: 'Counter stool', level: 'L1', x: 26.4, y: 8.8, w: 18, d: 14, h: 26, rot: 90, colors: ESPRESSO },
   { id: 'black-cabinet', kind: 'cabinet', name: 'Black storage cabinet', level: 'L1', x: 23.6, y: 14.65, w: 26, d: 16, h: 58, rot: 180, colors: { body: '#1c1c1e', top: '#141416' } },
   // Family room, from photos (Dec 2026): oxblood leather sectional along the
-  // back wall and the kitchen half wall, recliner by the fireplace, TV over
+  // back wall and the kitchen half wall with a curved wedge in the corner, recliner by the fireplace, TV over
   // it, aquarium in the corner, walking treadmill along the living room wall
-  { id: 'family-sectional', kind: 'sofa', name: 'Leather sectional (back wall)', level: 'L1', x: 10.57, y: 1.95, w: 142, d: 40, h: 37, rot: 0, look: { ...LEATHER, arm_side: 'left', seat_cushions: 4, pillows: 2 } },
-  { id: 'family-sectional-return', kind: 'sofa', name: 'Leather sectional (half wall)', level: 'L1', x: 14.8, y: 6.31, w: 65, d: 40, h: 37, rot: 90, look: { ...LEATHER, arm_side: 'right', seat_cushions: 2, pillows: 1 } },
+  { id: 'family-sectional', kind: 'sofa', name: 'Leather sectional (back wall)', level: 'L1', x: 8.36, y: 1.95, w: 89, d: 40, h: 37, rot: 0, look: { ...LEATHER, arm_side: 'left', seat_cushions: 3, pillows: 2 } },
+  { id: 'family-sectional-corner', kind: 'sofa', name: 'Leather sectional (curved corner)', level: 'L1', x: 14.28, y: 2.49, w: 53, d: 53, h: 37, rot: 0, look: { ...LEATHER, form: 'curved_corner', corner_depth: 40 } },
+  { id: 'family-sectional-return', kind: 'sofa', name: 'Leather sectional (half wall)', level: 'L1', x: 14.82, y: 6.86, w: 52, d: 40, h: 37, rot: 90, look: { ...LEATHER, arm_side: 'right', seat_cushions: 2, pillows: 1 } },
   { id: 'family-ottoman', kind: 'cabinet', name: 'Leather ottoman', level: 'L1', x: 3.3, y: 1.6, w: 30, d: 22, h: 18, rot: 0, look: { form: 'ottoman', main_color: LEATHER.main_color } },
   { id: 'family-recliner', kind: 'sofa', name: 'Leather recliner', level: 'L1', x: 1.95, y: 13.2, w: 40, d: 38, h: 40, rot: 270, look: { ...LEATHER, back: 'tight', seat_cushions: 1, pillows: 1 } },
   { id: 'family-side-table', kind: 'table', name: 'Round side table', level: 'L1', x: 1.05, y: 10.85, w: 16, d: 16, h: 24, rot: 0, look: { top_shape: 'round', table_base: 'pedestal', accent_color: '#ecebe8', leg_color: '#1b1b1d' } },

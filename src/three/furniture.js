@@ -7,7 +7,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // style, legs, table top and base, headboard, drawers) shapes the details;
 // without it each kind gets its plain default. Sectional pieces take
 // look.arm_side ('left' = the arm at local -x, the left end seen from the
-// front); cabinets take look.form for shapes of their own (wall TV, aquarium,
+// front), and a sofa with look.form 'curved_corner' is the curved wedge
+// between two of them; cabinets take look.form for shapes of their own (wall TV, aquarium,
 // walking treadmill, ottoman, toilet, sink vanity, wall mirror, wall art,
 // potted plant, trash can, rug). Wall pieces (TV, mirror, art) give h as the
 // height of their top above the floor.
@@ -103,6 +104,66 @@ export function buildFurniturePiece(f, mat) {
       for (let i = 0; i < n; i++) box(0.22, hbH - bedTop, 0.1, -W / 2 + (W * (i + 0.5)) / n, bedTop + (hbH - bedTop) / 2, -D / 2 - 0.05, frame)
     } else if (style === 'panel') {
       box(W + 0.1, hbH, 0.2, 0, hbH / 2, -D / 2 - 0.05, frame)
+    }
+  } else if (f.kind === 'sofa' && look.form === 'curved_corner') {
+    // Curved wedge at the corner of a sectional: a quarter ring that fills a
+    // square, its back along the piece's back (-z) and right (+x) sides, the
+    // open ends meeting the straight sections at the left and the front
+    const c = COLORS.sofa
+    const body = hex(look.main_color) ?? c.body
+    const cushion = hex(look.accent_color) ?? (look.main_color ? tone(body, 1.06) : c.cushion)
+    const legStyle = look.leg_style ?? 'block'
+    const legH = legStyle === 'none' ? 0 : ft(look.leg_height, 0.33, H * 0.4)
+    const ro = Math.min(W, D)
+    // front-to-back depth of the seat, to match the sections beside it
+    const ring = clamp(ft(look.corner_depth, Math.min(3.33, ro * 0.78), ro - 0.3), 1, ro - 0.3)
+    const ri = ro - ring
+    const ox = W / 2 - ro // the ring's center: the front left corner of its square
+    const oz = -D / 2 + ro
+    const seatTop = ft(look.seat_height, Math.min(1.55, H * 0.55), H * 0.8)
+    const cushionT = clamp((seatTop - legH) * 0.45, 0.25, 0.42)
+    const backD = clamp(ring * 0.22, 0.45, 0.8)
+    const frameD = backD * 0.55
+    const Q = Math.PI / 2
+    // Part of the ring between radii r0 and r1 and angles a0 and a1 (0 = the
+    // left end, a quarter turn = the front end), from height y0 up by h
+    const sector = (r0, r1, a0, a1, y0, h, color, soften = 0.05) => {
+      const b = Math.min(soften, h / 2 - 0.001, (r1 - r0) / 2 - 0.001)
+      const shape = new THREE.Shape()
+      shape.absarc(0, 0, r1 - b, Q - a0, Q - a1, true)
+      shape.absarc(0, 0, r0 + b, Q - a1, Q - a0, false)
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 20 })
+      // the shape is drawn looking down; stand it up so the extrusion is its height
+      geo.rotateX(-Math.PI / 2)
+      return add(geo, color, ox, y0 + b, oz)
+    }
+    const at = (r, a) => [ox + r * Math.sin(a), oz - r * Math.cos(a)]
+    if (legH > 0.01) {
+      for (const [r, a] of [[ro - 0.25, 0.12], [ro - 0.25, Q / 2], [ro - 0.25, Q - 0.12], [ri + 0.25, Q / 2]]) {
+        const [x, z] = at(r, a)
+        box(0.15, legH, 0.15, x, legH / 2, z, hex(look.leg_color) ?? '#3b2a20')
+      }
+    }
+    const baseH = seatTop - cushionT - legH
+    sector(ri, ro, 0, Q, legH, baseH, body, 0.04)
+    sector(ro - frameD, ro, 0, Q, legH, H - legH, body, 0.08)
+    const backs = clamp(Math.round(look.back_cushions ?? 2), 1, 4)
+    const gap = 0.02
+    for (let i = 0; i < backs; i++) {
+      sector(ro - frameD - backD * 0.6, ro - frameD + 0.04, (Q * i) / backs + gap, (Q * (i + 1)) / backs - gap, seatTop - 0.02, Math.max(H - seatTop - 0.1, 0.4), cushion, 0.1)
+    }
+    const seats = clamp(Math.round(look.seat_cushions ?? 1), 1, 3)
+    for (let i = 0; i < seats; i++) {
+      sector(ri, ro - backD, (Q * i) / seats + (seats > 1 ? gap : 0), (Q * (i + 1)) / seats - (seats > 1 ? gap : 0), seatTop - cushionT, cushionT, cushion, 0.08)
+    }
+    const pillows = clamp(Math.round(look.pillows ?? 0), 0, 3)
+    for (let i = 0; i < pillows; i++) {
+      const a = (Q * (i + 0.5)) / pillows
+      const [x, z] = at(ro - backD - 0.25, a)
+      const m = soft(1.2, 1.2, 0.35, x, seatTop + 0.55, z, hex(look.pillow_color) ?? hex(look.accent_color) ?? tone(body, 1.25), 0.15)
+      m.rotation.order = 'YXZ'
+      m.rotation.y = -a
+      m.rotation.x = -0.25
     }
   } else if (f.kind === 'sofa') {
     const c = COLORS.sofa
