@@ -218,6 +218,19 @@ export function settleFurniture(next, prev) {
   return prev ?? next
 }
 
+// Pieces hung on a wall (cabinet forms): h is the height of their top above
+// the floor, and the piece itself is sized from its width (see
+// three/furniture.js). wallItemHeight is that size in inches, so the bottom
+// edge sits at h - wallItemHeight(f).
+export const isWallPiece = (f) => ['tv', 'mirror', 'wall_art'].includes(f?.look?.form)
+export function wallItemHeight(f) {
+  const form = f.look?.form
+  if (form === 'tv') return (f.w * 9) / 16
+  if (form === 'mirror') return f.look.top_shape === 'rectangle' ? f.w * 1.3 : f.w
+  if (form === 'wall_art') return f.w * 2.2
+  return 0
+}
+
 export const feetInches = (inches) => {
   const ft = Math.floor(inches / 12)
   const inch = Math.round(inches - ft * 12)

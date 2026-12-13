@@ -6,7 +6,7 @@ import { roomNoteKey } from '../model/notes.js'
 import { measuredLength } from '../model/measurements.js'
 import { feetInchesText, inchesText } from '../three/measure.js'
 import { sharingEnabled } from '../model/shared.js'
-import { feetInches } from '../model/furniture.js'
+import { feetInches, isWallPiece, wallItemHeight } from '../model/furniture.js'
 import { aiAvailable } from '../model/ai.js'
 import { RestyleFurniture } from './AddFurniture.jsx'
 import { Icon } from './Icons.jsx'
@@ -178,6 +178,10 @@ function FloorOverview({ level, furniture, onSelect }) {
 function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onChange, onDelete }) {
   const room = roomAt(piece.level, piece.x, piece.y)
   const set = (patch) => onChange?.(piece.id, patch)
+  // wall pieces (mirror, art, TV) are placed by height off the floor
+  const wall = isWallPiece(piece)
+  const itemH = wall ? Math.round(wallItemHeight(piece) * 10) / 10 : 0
+  const bottom = Math.round((piece.h - itemH) * 10) / 10
   if (!onChange) {
     // view only
     return (
@@ -208,12 +212,21 @@ function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onCh
         <input value={piece.name} onChange={(e) => set({ name: e.target.value })} />
       </label>
       <div className="dims">
-        <NumberField label="Width" unit="in" value={piece.w} onCommit={(v) => set({ w: v })} />
+        <NumberField
+          label="Width"
+          unit="in"
+          value={piece.w}
+          // a wall piece keeps its bottom edge where it is
+          onCommit={(v) => set(wall ? { w: v, h: bottom + wallItemHeight({ ...piece, w: v }) } : { w: v })}
+        />
         <NumberField label="Depth" unit="in" value={piece.d} onCommit={(v) => set({ d: v })} />
-        <NumberField label="Height" unit="in" value={piece.h} onCommit={(v) => set({ h: v })} />
+        {!wall && <NumberField label="Height" unit="in" value={piece.h} onCommit={(v) => set({ h: v })} />}
+        {wall && <NumberField label="Bottom above floor" unit="in" value={bottom} min={0} onCommit={(v) => set({ h: v + itemH })} />}
       </div>
       <p className="muted">
-        {feetInches(piece.w)} wide x {feetInches(piece.d)} deep x {feetInches(piece.h)} high
+        {wall
+          ? `${feetInches(piece.w)} wide, hung with its bottom ${feetInches(bottom)} and its top ${feetInches(piece.h)} above the floor`
+          : `${feetInches(piece.w)} wide x ${feetInches(piece.d)} deep x ${feetInches(piece.h)} high`}
       </p>
       {piece.info && <p className="muted">{piece.info}</p>}
       <div className="stats">
@@ -235,11 +248,24 @@ function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onCh
         <button type="button" className="btn" onClick={() => set({ rot: ((piece.rot ?? 0) + 90) % 360 })}>
           Rotate right
         </button>
+        {wall && (
+          <>
+            <button type="button" className="btn" onClick={() => set({ h: piece.h + 2 })}>
+              Raise 2"
+            </button>
+            <button type="button" className="btn" disabled={bottom < 2} onClick={() => set({ h: piece.h - 2 })}>
+              Lower 2"
+            </button>
+          </>
+        )}
         <button type="button" className="btn danger" onClick={() => onDelete?.(piece.id)}>
           Remove
         </button>
       </div>
-      <p className="muted">Click a piece in the 3D view to select it, then drag it to move it (floor views). {SAVED_WHERE}</p>
+      <p className="muted">
+        Click a piece in the 3D view to select it, then drag it to move it (floor views).
+        {wall ? ' Dragging moves it along the floor plan; set its height off the floor above.' : ''} {SAVED_WHERE}
+      </p>
       {aiAvailable && (
         <Section title="Restyle">
           <RestyleFurniture key={piece.id} piece={piece} room={room} furniture={furniture} onChange={set} />
@@ -250,7 +276,7 @@ function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onCh
 }
 
 // Number input that keeps what you type and commits valid positive values
-function NumberField({ label, unit, value, onCommit }) {
+function NumberField({ label, unit, value, onCommit, min }) {
   const [text, setText] = useState(String(value))
   useEffect(() => setText(String(value)), [value])
   return (
@@ -263,7 +289,7 @@ function NumberField({ label, unit, value, onCommit }) {
           onChange={(e) => {
             setText(e.target.value)
             const v = Number(e.target.value)
-            if (v > 0 && v < 600) onCommit(v)
+            if (e.target.value.trim() !== '' && (min != null ? v >= min : v > 0) && v < 600) onCommit(v)
           }}
           onBlur={() => setText(String(value))}
         />
