@@ -118,8 +118,8 @@ same thing, updated live. Anyone can read it; only the admin's Google account ca
   edited), and Delete asks "Delete this note?" before removing it. Notes are shared, like the furniture;
   visitors see the list without the add box or Delete. Rooms with notes get a dot in the list,
   and the search looks through them. (Notes from before this were one text per room; each
-  became a single item.) On the dev server, `?local=1` keeps edits in that browser, for testing
-  without touching the shared data.
+  became a single item.) The dev server keeps edits in that browser, for testing
+  without touching the shared data; `?shared=1` makes it use the shared data like the live site.
 - The deck counts as outside: with the whole house it is listed under Property and its label
   shows in the 3D view, and picking it there keeps the whole-house view.
 - Furniture: toggle it with the Furniture button, add pieces from presets in the room list, click

@@ -9,9 +9,11 @@ import { firebaseConfig, ADMIN_UIDS } from '../firebaseConfig.js'
 // the app reads it; only the admin's account may write (firestore.rules).
 // Each browser keeps a copy, so the app starts with the last data it saw.
 
-// ?local=1 (dev server only) keeps edits in this browser, for testing
-// without touching the shared data
-const localOnly = import.meta.env.DEV && new URLSearchParams(window.location.search).has('local')
+// The dev server keeps edits in this browser, for testing without touching
+// the shared data; ?shared=1 makes it use the shared document like the live
+// site. (It was the other way around, with ?local=1 to opt out, until the dev
+// page opened without it and wrote to the shared layout, Dec 13 2026.)
+const localOnly = import.meta.env.DEV && !new URLSearchParams(window.location.search).has('shared')
 export const sharingEnabled = !!firebaseConfig && !localOnly
 
 const app = sharingEnabled ? initializeApp(firebaseConfig) : null

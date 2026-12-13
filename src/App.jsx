@@ -7,7 +7,7 @@ import BottomSheet from './components/BottomSheet.jsx'
 import Blueprints from './components/Blueprints.jsx'
 import { Icon } from './components/Icons.jsx'
 import { HOME, levelName, roomById, itemById, roomLabelPoint } from './model/house.js'
-import { loadFurniture, saveFurniture, settleFurniture, withNewDefaults, defaultFurnitureIds } from './model/furniture.js'
+import { loadFurniture, saveFurniture, settleFurniture, withNewDefaults, sharedSeeded, seededToShare } from './model/furniture.js'
 import { loadNotes, saveNotes, cleanNotes } from './model/notes.js'
 import { loadMeasurements, saveMeasurements, cleanMeasurements } from './model/measurements.js'
 import { useSharedHome, useSharedField, sharingEnabled, signInAdmin, signOutAdmin } from './model/shared.js'
@@ -52,8 +52,8 @@ export default function App() {
   const [furniture, setFurniture, furnitureSync] = useSharedField(shared, 'furniture', {
     load: loadFurniture,
     save: saveFurniture,
-    fromShared: (list, data) => withNewDefaults(list, data.furnitureSeeded),
-    toShared: (list) => ({ furniture: list, furnitureSeeded: defaultFurnitureIds() }),
+    fromShared: (list, data) => withNewDefaults(list, sharedSeeded(data.furnitureSeeded)),
+    toShared: (list) => ({ furniture: list, furnitureSeeded: seededToShare() }),
   })
   // Measurements the owner saved (each in the view it was taken in)
   const [measurements, setMeasurements, measurementsSync] = useSharedField(shared, 'measurements', {
@@ -191,7 +191,9 @@ export default function App() {
       },
     ],
     measurementsSync.unsynced && ['measurements', measurementsSync, (cur, kept) => byId(cur, kept)],
-    furnitureSync.unsynced && ['furniture changes', furnitureSync, (cur, kept) => kept],
+    // by piece, like the rest: the kept copy wins for the pieces it has, and
+    // pieces added since stay (replacing the whole layout lost them, Dec 13 2026)
+    furnitureSync.unsynced && ['furniture changes', furnitureSync, (cur, kept) => byId(cur, kept)],
   ].filter(Boolean)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const unsyncedBanner = sharingEnabled && shared.admin && keepers.length > 0 && (

@@ -70,7 +70,10 @@ export const DEFAULT_FURNITURE = [
 ]
 
 const KEY = 'homeTwin.furniture.v1'
-const SEEDED = 'homeTwin.furnitureSeeded.v2'
+// v3 (Dec 13 2026): the v2 record could say defaults were placed that the
+// layout never got (see sharedSeeded); without a v3 record, the pieces in the
+// saved layout are the ones that count as placed
+const SEEDED = 'homeTwin.furnitureSeeded.v3'
 
 // Kept in this browser, as a copy of the shared layout (see model/shared.js).
 // Defaults added to the app later are placed once into a saved layout; ones
@@ -100,6 +103,21 @@ export function withNewDefaults(list, seeded = []) {
 }
 
 export const defaultFurnitureIds = () => DEFAULT_FURNITURE.map((f) => f.id)
+
+// The shared document's record of placed defaults (furnitureSeeded). On Dec 13
+// 2026 "Save them" on the kept-aside banner replaced the shared layout with a
+// 9-piece copy from October and stamped every default as placed, so the family
+// room and powder room pieces disappeared for everyone. Records written since
+// carry SEEDED_MARK; one without it is trusted only for the defaults that
+// existed in October, and the rest are placed again.
+const SEEDED_MARK = '#checked-2026-12-13'
+const SEEDED_BEFORE_MARK = [
+  'nook-bed', 'dinette-table', 'dinette-chair-1', 'dinette-chair-2', 'dinette-chair-3', 'dinette-chair-4',
+  'island-stool-1', 'island-stool-2', 'black-cabinet',
+]
+export const sharedSeeded = (seeded) =>
+  !Array.isArray(seeded) ? [] : seeded.includes(SEEDED_MARK) ? seeded : seeded.filter((id) => SEEDED_BEFORE_MARK.includes(id))
+export const seededToShare = () => [...defaultFurnitureIds(), SEEDED_MARK]
 
 export function saveFurniture(list) {
   try {

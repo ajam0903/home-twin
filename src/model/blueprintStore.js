@@ -27,7 +27,7 @@ async function load(file) {
   const sheet = BLUEPRINTS.find((b) => b.file === file)
   const db = firestore()
   if (!db) {
-    // no sharing (dev with ?local=1): the local copies, through the dev server
+    // no sharing (the dev server, unless ?shared=1): the local copies, through the dev server
     if (import.meta.env.DEV) return `/private/blueprints/${file}`
     throw new Error('Blueprints are not available')
   }
