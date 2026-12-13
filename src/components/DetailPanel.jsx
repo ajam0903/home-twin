@@ -268,7 +268,7 @@ function FurnitureDetail({ piece, furniture, onSelect, onClose, hideHeader, onCh
       </p>
       {aiAvailable && (
         <Section title="Restyle">
-          <RestyleFurniture key={piece.id} piece={piece} room={room} furniture={furniture} onChange={set} />
+          <RestyleFurniture key={piece.id} piece={piece} room={room} furniture={furniture} onChange={set} onChangeOther={onChange} />
         </Section>
       )}
     </div>

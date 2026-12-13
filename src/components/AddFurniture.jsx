@@ -333,15 +333,23 @@ export default function AddFurniture({ placeName, room, furniture, presets, ai, 
 
 // Make a placed piece look like the real one, from a photo of it, its product
 // link or a description. Its place stays; the size changes only when asked.
-export function RestyleFurniture({ piece, room, furniture, onChange }) {
+// The rest of a set (the other dinette chairs, the other stool) is restyled
+// with it: pieces of the same kind with the same name, anywhere in the house.
+// onChangeOther(id, patch) changes one of them.
+export function RestyleFurniture({ piece, room, furniture, onChange, onChangeOther }) {
   const [state, setState, read] = useReader(roomContext(room, furniture, piece.id))
   const [found, setFound] = useState(null)
   const reviewing = state.step === 'done' && found
+  const sameName = (f) => f.name.trim().toLowerCase() === piece.name.trim().toLowerCase()
+  const twins = onChangeOther ? (furniture ?? []).filter((f) => f.id !== piece.id && f.kind === piece.kind && sameName(f)) : []
+  const [withTwins, setWithTwins] = useState(true)
   const apply = (withSize) => {
-    onChange({
+    const patch = {
       kind: found.kind, look: compactLook(found.look) ?? null, info: infoOf(found) ?? null,
       ...(withSize ? { w: found.w, d: found.d, h: found.h } : {}),
-    })
+    }
+    onChange(patch)
+    if (withTwins) for (const f of twins) onChangeOther(f.id, patch)
     setFound(null)
     setState({ step: 'idle' })
   }
@@ -362,6 +370,15 @@ export function RestyleFurniture({ piece, room, furniture, onChange }) {
               {infoOf(found) ? ` · ${infoOf(found)}` : ''}
             </span>
           </p>
+          {twins.length > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={withTwins} onChange={(e) => setWithTwins(e.target.checked)} />
+              <span>
+                Also restyle the {twins.length === 1 ? 'other' : `${twins.length} other`} {piece.name.trim()}
+                {twins.length > 1 && !/s$/i.test(piece.name.trim()) ? 's' : ''}
+              </span>
+            </label>
+          )}
           <div className="button-row">
             <button type="button" className="btn" onClick={() => apply(false)}>
               Apply the look

@@ -26,6 +26,9 @@ async function shrink(file, max = 1568) {
 }
 
 async function call(path, body) {
+  // dev server only: a stand-in answer for testing the flows without signing
+  // in (the dev server does not use the shared account, see model/shared.js)
+  if (import.meta.env.DEV && window.__aiStub) return window.__aiStub(path, body)
   const token = await adminIdToken()
   if (!token) throw new Error('Sign in as the admin to use this.')
   let res
