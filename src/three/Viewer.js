@@ -612,12 +612,17 @@ export class Viewer {
     return this.furniture.find((f) => f.id === id)?.level
   }
 
-  furnitureMat(level, color) {
-    const key = level + color
+  // opts: extra material settings for one part (glass, a glossy screen)
+  furnitureMat(level, color, opts) {
+    const key = level + color + (opts ? JSON.stringify(opts) : '')
     if (!this.furnitureMats.has(key)) {
+      const glass = opts?.transparent
       this.furnitureMats.set(
         key,
-        new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide, clippingPlanes: [this.house.clipPlanes[level]] }),
+        new THREE.MeshStandardMaterial({
+          color, roughness: 0.8, side: THREE.DoubleSide, clippingPlanes: [this.house.clipPlanes[level]],
+          ...opts, ...(glass ? { depthWrite: false } : {}),
+        }),
       )
     }
     return this.furnitureMats.get(key)
@@ -634,7 +639,7 @@ export class Viewer {
     for (const f of list) {
       const lvl = levelById[f.level]
       if (!lvl) continue
-      const g = buildFurniturePiece(f, (color) => this.furnitureMat(f.level, color))
+      const g = buildFurniturePiece(f, (color, opts) => this.furnitureMat(f.level, color, opts))
       g.position.y = lvl.floor
       g.visible = show
       g.traverse((o) => {

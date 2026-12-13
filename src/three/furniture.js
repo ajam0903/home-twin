@@ -5,7 +5,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // its center; local x is its width, local z its depth with the back at -z.
 // Sizes come in inches. f.look (from the AI helper: colors, arm and back
 // style, legs, table top and base, headboard, drawers) shapes the details;
-// without it each kind gets its plain default.
+// without it each kind gets its plain default. Sectional pieces take
+// look.arm_side ('left' = the arm at local -x, the left end seen from the
+// front); cabinets take look.form for shapes of their own (wall TV, aquarium,
+// walking treadmill, ottoman).
 
 const COLORS = {
   bed: { frame: '#6b5040', mattress: '#ece8e1', pillow: '#f8f7f4', blanket: '#8a9bb0' },
@@ -30,14 +33,16 @@ export function buildFurniturePiece(f, mat) {
   // A look measurement in feet, when it is given and fits the piece
   const ft = (inches, fallback, max = H) => (Number(inches) > 0 && inches / 12 <= max ? inches / 12 : fallback)
 
-  const add = (geometry, color, x, y, z) => {
-    const m = new THREE.Mesh(geometry, mat(color))
+  // opts: material options for this part (glass, a glossy screen)
+  const add = (geometry, color, x, y, z, opts) => {
+    const m = new THREE.Mesh(geometry, mat(color, opts))
     m.position.set(x, y, z)
-    m.castShadow = m.receiveShadow = true
+    m.castShadow = !opts?.transparent
+    m.receiveShadow = true
     g.add(m)
     return m
   }
-  const box = (w, h, d, x, y, z, color) => add(new THREE.BoxGeometry(w, h, d), color, x, y, z)
+  const box = (w, h, d, x, y, z, color, opts) => add(new THREE.BoxGeometry(w, h, d), color, x, y, z, opts)
   // Soft box for cushions and upholstery
   const soft = (w, h, d, x, y, z, color, r = 0.08) =>
     add(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)), color, x, y, z)
@@ -105,32 +110,35 @@ export function buildFurniturePiece(f, mat) {
     const legH = legStyle === 'none' ? 0 : ft(look.leg_height, 0.33, H * 0.4)
     const arms = look.arms ?? 'track'
     const armW = arms === 'none' ? 0 : ft(look.arm_width, clamp(W * 0.12, 0.35, 0.6), W / 4)
+    // Sectional pieces have one arm or none; the seat shifts away from the arm
+    const armSides = arms === 'none' || look.arm_side === 'none' ? [] : look.arm_side === 'left' ? [-1] : look.arm_side === 'right' ? [1] : [-1, 1]
+    const cx = armSides.length === 1 ? (-armSides[0] * armW) / 2 : 0
     const armTop = ft(look.arm_height, H * 0.72)
     const seatTop = ft(look.seat_height, Math.min(1.55, H * 0.55), H * 0.8)
     const cushionT = clamp((seatTop - legH) * 0.45, 0.25, 0.42)
     const backD = clamp(D * 0.22, 0.45, 0.8)
-    const innerW = W - 2 * armW
+    const innerW = W - armSides.length * armW
     legs(W, D, legH, legStyle, hex(look.leg_color) ?? '#3b2a20', 0.25)
 
     // Frame under the seat cushions
     const baseH = seatTop - cushionT - legH
-    soft(innerW + 0.02, baseH, D, 0, legH + baseH / 2, 0, body, 0.06)
+    soft(innerW + 0.02, baseH, D, cx, legH + baseH / 2, 0, body, 0.06)
 
     // Back: tight or tufted upholstery, or a low frame behind loose cushions
     const back = look.back ?? 'cushions'
     const backZ = -D / 2 + backD / 2
     if (back === 'cushions') {
       const frameD = backD * 0.55
-      soft(innerW + 0.02, H - legH, frameD, 0, legH + (H - legH) / 2, -D / 2 + frameD / 2, body, 0.1)
+      soft(innerW + 0.02, H - legH, frameD, cx, legH + (H - legH) / 2, -D / 2 + frameD / 2, body, 0.1)
       const n = clamp(Math.round(look.seat_cushions ?? Math.round(innerW / 2.2)), 1, 4)
       const w = innerW / n
       const h = Math.max(H - seatTop - 0.1, 0.4)
       for (let i = 0; i < n; i++) {
-        const m = soft(w - 0.06, h, backD * 0.55, -innerW / 2 + w * (i + 0.5), seatTop + h / 2, -D / 2 + frameD + backD * 0.2, cushion, 0.14)
+        const m = soft(w - 0.06, h, backD * 0.55, cx - innerW / 2 + w * (i + 0.5), seatTop + h / 2, -D / 2 + frameD + backD * 0.2, cushion, 0.14)
         m.rotation.x = -0.12
       }
     } else {
-      soft(innerW + 0.02, H - legH, backD, 0, legH + (H - legH) / 2, backZ, body, 0.14)
+      soft(innerW + 0.02, H - legH, backD, cx, legH + (H - legH) / 2, backZ, body, 0.14)
       if (back === 'tufted') {
         const cols = Math.max(2, Math.round(innerW / 0.6))
         const rows = H - seatTop > 1.1 ? 2 : 1
@@ -138,7 +146,7 @@ export function buildFurniturePiece(f, mat) {
         const span = H - seatTop - 0.25
         for (let r = 0; r < rows; r++) {
           for (let i = 0; i < cols; i++) {
-            const x = -innerW / 2 + (innerW * (i + 0.5)) / cols
+            const x = cx - innerW / 2 + (innerW * (i + 0.5)) / cols
             const y = seatTop + 0.15 + (span * (r + 1)) / (rows + 1)
             add(new THREE.SphereGeometry(0.035, 8, 6), button, x, y, backZ + backD / 2)
           }
@@ -151,12 +159,11 @@ export function buildFurniturePiece(f, mat) {
     const seatD = D - backD - 0.02
     const sw = innerW / seats
     for (let i = 0; i < seats; i++) {
-      soft(sw - 0.04, cushionT, seatD, -innerW / 2 + sw * (i + 0.5), seatTop - cushionT / 2, D / 2 - seatD / 2, cushion, 0.1)
+      soft(sw - 0.04, cushionT, seatD, cx - innerW / 2 + sw * (i + 0.5), seatTop - cushionT / 2, D / 2 - seatD / 2, cushion, 0.1)
     }
 
     // Arms
-    for (const s of [-1, 1]) {
-      if (arms === 'none') break
+    for (const s of armSides) {
       const x = s * (W / 2 - armW / 2)
       const h = armTop - legH
       if (arms === 'rounded') {
@@ -188,8 +195,8 @@ export function buildFurniturePiece(f, mat) {
     const pillows = clamp(Math.round(look.pillows ?? 0), 0, 6)
     const pw = Math.min(1.4, (innerW - 0.2) / Math.max(pillows, 1))
     for (let i = 0; i < pillows; i++) {
-      const x = -innerW / 2 + (innerW * (i + 0.5)) / pillows
-      const m = soft(pw, pw, 0.35, x, seatTop + pw / 2 - 0.05, -D / 2 + backD + 0.2, hex(look.accent_color) ?? tone(body, 1.25), 0.15)
+      const x = cx - innerW / 2 + (innerW * (i + 0.5)) / pillows
+      const m = soft(pw, pw, 0.35, x, seatTop + pw / 2 - 0.05, -D / 2 + backD + 0.2, hex(look.pillow_color) ?? hex(look.accent_color) ?? tone(body, 1.25), 0.15)
       m.rotation.x = -0.25
     }
   } else if (f.kind === 'table') {
@@ -237,6 +244,53 @@ export function buildFurniturePiece(f, mat) {
     soft(W, 0.25, D, 0, H - 0.12, 0, hex(look.accent_color) ?? (look.leg_color ? hex(look.main_color) : null) ?? c.seat, 0.08)
     legs(W, D, H - 0.25, look.leg_style && look.leg_style !== 'none' ? look.leg_style : 'block', body, 0.1)
     for (const sz of [-1, 1]) box(W - 0.26, 0.08, 0.08, 0, 0.75, sz * (D / 2 - 0.13), body)
+  } else if (look.form === 'tv') {
+    // Flat screen on the wall: a 16:9 panel whose top is at the piece's height
+    const t = Math.min(D, 0.15)
+    const ph = Math.min(H, (W * 9) / 16)
+    const y = H - ph / 2
+    box(W, ph, t, 0, y, -D / 2 + t / 2, hex(look.main_color) ?? '#151517')
+    box(W - 0.08, ph - 0.08, 0.01, 0, y, -D / 2 + t + 0.005, '#08090b', { roughness: 0.25 })
+  } else if (look.form === 'aquarium') {
+    // Tank on a cabinet stand, with a hood, gravel and plants in the water
+    const body = hex(look.main_color) ?? '#18181a'
+    const standH = ft(look.leg_height, Math.min(2.5, H * 0.58), H - 0.5)
+    const hood = 0.2
+    const tankH = H - standH - hood
+    box(W, standH, D, 0, standH / 2, 0, body)
+    for (const s of [-1, 1]) box(W / 2 - 0.1, standH - 0.2, 0.03, (s * W) / 4, standH / 2, D / 2 + 0.015, tone(body, 1.25))
+    box(W, 0.06, D, 0, standH + 0.03, 0, body)
+    box(W - 0.1, 0.25, D - 0.1, 0, standH + 0.18, 0, '#8a7b63')
+    const water = hex(look.accent_color) ?? '#7fb59a'
+    box(W - 0.04, tankH - 0.12, D - 0.04, 0, standH + 0.06 + (tankH - 0.12) / 2, 0, water, { transparent: true, opacity: 0.35, roughness: 0.1 })
+    const plants = clamp(Math.round(W / 0.7), 2, 10)
+    for (let i = 0; i < plants; i++) {
+      const ph = tankH * (0.35 + 0.45 * ((i * 7) % 5) / 4)
+      const x = -W / 2 + 0.25 + ((W - 0.5) * (i + 0.5)) / plants
+      const z = (i % 2 ? 0.2 : -0.25) * (D / 2)
+      const m = add(new THREE.ConeGeometry(0.22, ph, 7), i % 3 ? '#3f7a3a' : '#5c8f3c', x, standH + 0.3 + ph / 2, z)
+      m.rotation.z = ((i % 3) - 1) * 0.12
+    }
+    box(W, 0.06, D, 0, standH + tankH - 0.03, 0, body)
+    box(W, hood, D, 0, H - hood / 2, 0, body)
+  } else if (look.form === 'treadmill') {
+    // Walking treadmill: low deck with the belt, handlebar up at the back end
+    const body = hex(look.main_color) ?? '#1a1a1c'
+    const deckH = Math.min(0.5, H * 0.15)
+    box(W, deckH, D, 0, deckH / 2, 0, body)
+    box(W - 0.35, 0.02, D - 0.6, 0, deckH + 0.01, 0.15, '#2b2c2f')
+    box(W, deckH + 0.05, 0.5, 0, (deckH + 0.05) / 2, -D / 2 + 0.25, tone(body, 1.2))
+    const barZ = -D / 2 + 0.2
+    for (const s of [-1, 1]) box(0.08, H - deckH, 0.08, s * (W / 2 - 0.06), deckH + (H - deckH) / 2, barZ, body)
+    box(W, 0.08, 0.08, 0, H - 0.04, barZ, body)
+    const tray = box(W * 0.85, 0.04, 0.7, 0, H + 0.02, barZ + 0.3, body)
+    tray.rotation.x = 0.15
+  } else if (look.form === 'ottoman') {
+    // Upholstered box on short legs
+    const body = hex(look.main_color) ?? COLORS.sofa.body
+    const legH = look.leg_style === 'none' ? 0 : ft(look.leg_height, 0.17, H * 0.4)
+    legs(W, D, legH, look.leg_style ?? 'block', hex(look.leg_color) ?? '#2a1d18', 0.15)
+    soft(W, H - legH, D, 0, legH + (H - legH) / 2, 0, body, 0.12)
   } else {
     const c = COLORS.cabinet
     const body = hex(look.main_color) ?? c.body

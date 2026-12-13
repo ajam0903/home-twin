@@ -26,6 +26,10 @@ export const FURNITURE_PRESETS = [
 
 // Optional `colors` override a kind's default colors (see three/furniture.js).
 const ESPRESSO = { body: '#3a2a22', seat: '#18181a' }
+const LEATHER = {
+  main_color: '#3a211d', leg_color: '#1e1412', pillow_color: '#8a7658',
+  arms: 'rolled', back: 'cushions', leg_style: 'block', leg_height: 3,
+}
 export const DEFAULT_FURNITURE = [
   { id: 'nook-bed', kind: 'bed', name: 'Twin bed', level: 'L2', x: 43.75, y: 21.2, w: 39, d: 75, h: 24, rot: 0 },
   // Kitchen, from photos (Oct 2026): dinette set along the half wall by the bay,
@@ -38,6 +42,18 @@ export const DEFAULT_FURNITURE = [
   { id: 'island-stool-1', kind: 'stool', name: 'Counter stool', level: 'L1', x: 26.4, y: 6.7, w: 18, d: 14, h: 26, rot: 90, colors: ESPRESSO },
   { id: 'island-stool-2', kind: 'stool', name: 'Counter stool', level: 'L1', x: 26.4, y: 8.8, w: 18, d: 14, h: 26, rot: 90, colors: ESPRESSO },
   { id: 'black-cabinet', kind: 'cabinet', name: 'Black storage cabinet', level: 'L1', x: 23.6, y: 14.65, w: 26, d: 16, h: 58, rot: 180, colors: { body: '#1c1c1e', top: '#141416' } },
+  // Family room, from photos (Dec 2026): oxblood leather sectional along the
+  // back wall and the kitchen half wall, recliner by the fireplace, TV over
+  // it, aquarium in the corner, walking treadmill along the living room wall
+  { id: 'family-sectional', kind: 'sofa', name: 'Leather sectional (back wall)', level: 'L1', x: 10.57, y: 1.95, w: 142, d: 40, h: 37, rot: 0, look: { ...LEATHER, arm_side: 'left', seat_cushions: 4, pillows: 2 } },
+  { id: 'family-sectional-return', kind: 'sofa', name: 'Leather sectional (half wall)', level: 'L1', x: 14.8, y: 6.31, w: 65, d: 40, h: 37, rot: 90, look: { ...LEATHER, arm_side: 'right', seat_cushions: 2, pillows: 1 } },
+  { id: 'family-ottoman', kind: 'cabinet', name: 'Leather ottoman', level: 'L1', x: 3.3, y: 1.6, w: 30, d: 22, h: 18, rot: 0, look: { form: 'ottoman', main_color: LEATHER.main_color } },
+  { id: 'family-recliner', kind: 'sofa', name: 'Leather recliner', level: 'L1', x: 1.95, y: 13.2, w: 40, d: 38, h: 40, rot: 270, look: { ...LEATHER, back: 'tight', seat_cushions: 1, pillows: 1 } },
+  { id: 'family-side-table', kind: 'table', name: 'Round side table', level: 'L1', x: 1.05, y: 10.85, w: 16, d: 16, h: 24, rot: 0, look: { top_shape: 'round', table_base: 'pedestal', accent_color: '#ecebe8', leg_color: '#1b1b1d' } },
+  { id: 'family-end-table', kind: 'table', name: 'Marble end table', level: 'L1', x: 15.75, y: 9.6, w: 16, d: 12, h: 26, rot: 0, look: { accent_color: '#e8e5df', leg_color: '#1b1b1d', leg_style: 'metal' } },
+  { id: 'family-tv', kind: 'cabinet', name: 'TV over the fireplace', level: 'L1', x: 0.38, y: 8, w: 57, d: 3, h: 90, rot: 270, look: { form: 'tv' } },
+  { id: 'family-aquarium', kind: 'cabinet', name: 'Planted aquarium', level: 'L1', x: 1.05, y: 3.5, w: 48, d: 18, h: 54, rot: 270, look: { form: 'aquarium', leg_height: 30 } },
+  { id: 'family-treadmill', kind: 'cabinet', name: 'Walking treadmill', level: 'L1', x: 6.2, y: 14, w: 22, d: 56, h: 42, rot: 270, look: { form: 'treadmill' } },
 ]
 
 const KEY = 'homeTwin.furniture.v1'
