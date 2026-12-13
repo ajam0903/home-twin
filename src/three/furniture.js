@@ -8,7 +8,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 // without it each kind gets its plain default. Sectional pieces take
 // look.arm_side ('left' = the arm at local -x, the left end seen from the
 // front); cabinets take look.form for shapes of their own (wall TV, aquarium,
-// walking treadmill, ottoman).
+// walking treadmill, ottoman, toilet, sink vanity, wall mirror, wall art,
+// potted plant, trash can, rug). Wall pieces (TV, mirror, art) give h as the
+// height of their top above the floor.
 
 const COLORS = {
   bed: { frame: '#6b5040', mattress: '#ece8e1', pillow: '#f8f7f4', blanket: '#8a9bb0' },
@@ -291,6 +293,142 @@ export function buildFurniturePiece(f, mat) {
     const legH = look.leg_style === 'none' ? 0 : ft(look.leg_height, 0.17, H * 0.4)
     legs(W, D, legH, look.leg_style ?? 'block', hex(look.leg_color) ?? '#2a1d18', 0.15)
     soft(W, H - legH, D, 0, legH + (H - legH) / 2, 0, body, 0.12)
+  } else if (look.form === 'toilet') {
+    // Tank against the wall, elongated bowl toward the front, seat with the lid up
+    const body = hex(look.main_color) ?? '#f4f4f2'
+    const tankD = Math.min(0.7, D * 0.3)
+    const bowlH = Math.min(1.25, H * 0.5)
+    const tankZ = -D / 2 + tankD / 2
+    soft(W * 0.95, H - bowlH + 0.1, tankD, 0, bowlH - 0.1 + (H - bowlH + 0.1) / 2, tankZ, body, 0.06)
+    soft(W, 0.08, tankD + 0.05, 0, H - 0.04, tankZ, body, 0.03)
+    // lever on the side away from the wall's corner (local -x)
+    box(0.18, 0.04, 0.04, -W * 0.3, H - 0.25, tankZ + tankD / 2 + 0.02, '#b8babd')
+    const bowlD = D - tankD + 0.1
+    const bowlZ = D / 2 - bowlD / 2
+    const r = W * 0.42
+    const base = add(new THREE.CylinderGeometry(r * 0.62, r * 0.55, bowlH - 0.15, 24), body, 0, (bowlH - 0.15) / 2, bowlZ - bowlD * 0.12)
+    base.scale.z = (bowlD * 0.6) / (r * 1.24)
+    const bowl = add(new THREE.CylinderGeometry(r, r * 0.75, 0.45, 28), body, 0, bowlH - 0.22, bowlZ)
+    bowl.scale.z = bowlD / (2 * r)
+    const seat = add(new THREE.TorusGeometry(r * 0.78, 0.07, 8, 28), body, 0, bowlH + 0.06, bowlZ)
+    seat.rotation.x = Math.PI / 2
+    seat.scale.y = bowlD / (2 * r)
+    const lidL = Math.min(1.55, bowlD * 0.85)
+    const lid = add(new THREE.CylinderGeometry(r * 0.95, r * 0.95, 0.06, 28), body, 0, bowlH + 0.12 + lidL / 2, -D / 2 + tankD + 0.08)
+    lid.scale.z = lidL / (1.9 * r)
+    lid.rotation.x = Math.PI / 2 - 0.12
+  } else if (look.form === 'vanity') {
+    // Sink vanity: door on the left, a column of drawers on the right, on
+    // short feet, a solid top with its basin, a tile backsplash, the faucet
+    const body = hex(look.main_color) ?? '#f3f3f1'
+    const metal = hex(look.leg_color) ?? '#c4c6c9'
+    const splash = hex(look.accent_color) ?? '#4d79a6'
+    const feet = 0.25
+    const topT = 0.17
+    const bodyH = H - topT - feet
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.14, feet, 0.14, sx * (W / 2 - 0.1), feet / 2, sz * (D / 2 - 0.12), body)
+    box(W - 0.06, bodyH, D - 0.08, 0, feet + bodyH / 2, -0.04, body)
+    box(W, 0.1, D - 0.04, 0, feet + 0.05, 0, tone(body, 1.02))
+    // shaker fronts: a raised frame around a flat panel, a bar pull each
+    const front = (w, h, x, y, pull) => {
+      box(w - 0.04, h - 0.04, 0.04, x, y, D / 2 - 0.06, tone(body, 1.03))
+      box(w - 0.24, h - 0.24, 0.02, x, y, D / 2 - 0.02, tone(body, 0.96))
+      if (pull === 'v') box(0.03, Math.min(0.45, h * 0.5), 0.04, x + w / 2 - 0.16, y, D / 2 + 0.01, metal)
+      else box(Math.min(0.5, w * 0.5), 0.03, 0.04, x, y, D / 2 + 0.01, metal)
+    }
+    const y0 = feet + 0.1
+    const fh = bodyH - 0.12
+    const doorW = W * 0.55
+    front(doorW, fh, -W / 2 + doorW / 2 + 0.02, y0 + fh / 2, 'v')
+    const dw = W - doorW - 0.04
+    for (let i = 0; i < 3; i++) front(dw, fh / 3, W / 2 - dw / 2 - 0.02, y0 + fh - (fh / 3) * (i + 0.5), 'h')
+    // top with the basin: a rim around a recessed bowl
+    const topY = H - topT / 2
+    const bw = W * 0.6
+    const bd = D * 0.55
+    const bz = 0.05
+    const counter = tone(body, 1.04)
+    box(W + 0.04, topT, (D + 0.04 - bd) / 2 + bz, 0, topY, -(D + 0.04) / 2 + ((D + 0.04 - bd) / 2 + bz) / 2, counter)
+    box(W + 0.04, topT, (D + 0.04 - bd) / 2 - bz, 0, topY, (D + 0.04) / 2 - ((D + 0.04 - bd) / 2 - bz) / 2, counter)
+    for (const s of [-1, 1]) box((W + 0.04 - bw) / 2, topT, bd, s * (W / 2 + 0.02 - (W + 0.04 - bw) / 4), topY, bz, counter)
+    box(bw, 0.04, bd, 0, H - 0.4, bz, tone(body, 0.97))
+    for (const s of [-1, 1]) {
+      box(bw, 0.4, 0.02, 0, H - 0.2, bz + s * (bd / 2 - 0.01), tone(body, 0.99))
+      box(0.02, 0.4, bd, s * (bw / 2 - 0.01), H - 0.2, bz, tone(body, 0.99))
+    }
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), '#3a3b3d', 0, H - 0.37, bz)
+    // backsplash: one course of tile along the wall
+    box(W + 0.04, 0.3, 0.04, 0, H + 0.15, -D / 2, splash, { roughness: 0.3 })
+    // faucet: a column and an arched spout
+    const fz = -D / 2 + 0.25
+    add(new THREE.CylinderGeometry(0.06, 0.07, 0.6, 12), metal, 0, H + 0.3, fz)
+    box(0.07, 0.07, 0.38, 0, H + 0.58, fz + 0.17, metal)
+    box(0.04, 0.24, 0.04, 0.09, H + 0.5, fz, metal)
+  } else if (look.form === 'mirror') {
+    // Wall mirror: round (or a rectangle with top_shape 'rectangle'), its top at h
+    const frame = hex(look.main_color) ?? '#c9cbce'
+    const r = W / 2
+    const y = H - r
+    if (look.top_shape === 'rectangle') {
+      const h = Math.min(H, Math.max(D, W * 1.3))
+      box(W, h, 0.06, 0, H - h / 2, -D / 2 + 0.03, frame)
+      box(W - 0.1, h - 0.1, 0.01, 0, H - h / 2, -D / 2 + 0.065, '#e3e9ee', { roughness: 0.2 })
+    } else {
+      const ring = add(new THREE.CylinderGeometry(r, r, 0.06, 48), frame, 0, y, -D / 2 + 0.03)
+      ring.rotation.x = Math.PI / 2
+      const glass = add(new THREE.CylinderGeometry(r - 0.05, r - 0.05, 0.01, 48), '#e3e9ee', 0, y, -D / 2 + 0.065, { roughness: 0.2 })
+      glass.rotation.x = Math.PI / 2
+    }
+  } else if (look.form === 'wall_art') {
+    // Metal wall sculpture: a branch with flowers, its top at h
+    const stem = hex(look.main_color) ?? '#2b2624'
+    const petals = [hex(look.accent_color) ?? '#7a4a5e', hex(look.pillow_color) ?? '#a8653f']
+    const h = Math.min(H, W * 2.2)
+    const z = -D / 2 + 0.03
+    const bottom = H - h
+    const main = box(0.03, h * 0.95, 0.02, 0, bottom + h * 0.475, z, stem)
+    main.rotation.z = 0.08
+    const n = 7
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n
+      const side = i % 2 ? 1 : -1
+      const x = side * W * (0.18 + 0.2 * ((i * 3) % 4) / 3)
+      const y = bottom + h * (0.25 + 0.72 * t)
+      const twig = box(Math.abs(x) + 0.02, 0.02, 0.02, x / 2, y - 0.08, z, stem)
+      twig.rotation.z = side * 0.35
+      const fl = add(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 6), petals[i % 2], x, y, z + 0.02)
+      fl.rotation.x = Math.PI / 2
+      add(new THREE.SphereGeometry(0.035, 8, 6), stem, x, y, z + 0.04)
+    }
+  } else if (look.form === 'plant') {
+    // Potted grass or leafy plant: a pot (or basket) and a fan of blades
+    const leaf = hex(look.main_color) ?? '#4f7a3a'
+    const pot = hex(look.accent_color) ?? '#a8875a'
+    const potH = Math.min(H * 0.3, 1.1)
+    const r = Math.min(W, D) / 2
+    add(new THREE.CylinderGeometry(r, r * 0.82, potH, 20), pot, 0, potH / 2, 0)
+    add(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.04, 20), '#4a3a2c', 0, potH - 0.04, 0)
+    const blades = 28
+    for (let i = 0; i < blades; i++) {
+      const a = i * 2.39996
+      const lean = 0.08 + 0.32 * ((i * 7) % 11) / 10
+      const len = (H - potH) * (0.6 + 0.4 * ((i * 5) % 9) / 8)
+      const geo = new THREE.ConeGeometry(0.035, len, 3)
+      geo.translate(0, len / 2, 0)
+      const m = add(geo, i % 3 ? leaf : tone(leaf, 1.2), Math.cos(a) * r * 0.4, potH - 0.05, Math.sin(a) * r * 0.4)
+      m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean)
+    }
+  } else if (look.form === 'bin') {
+    // Step trash can: a tapered can with a lid and a pedal
+    const body = hex(look.main_color) ?? '#7d8186'
+    const r = Math.min(W, D) / 2
+    add(new THREE.CylinderGeometry(r, r * 0.9, H - 0.08, 24), body, 0, (H - 0.08) / 2, 0)
+    add(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.08, 24), tone(body, 1.25), 0, H - 0.04, 0)
+    box(r * 0.8, 0.05, 0.15, 0, 0.06, r * 0.95, tone(body, 0.7))
+  } else if (look.form === 'rug') {
+    // Bath mat or rug: a soft slab on the floor
+    const body = hex(look.main_color) ?? '#9a9a98'
+    soft(W, Math.max(H, 0.05), D, 0, Math.max(H, 0.05) / 2, 0, body, Math.min(0.08, H / 2))
   } else {
     const c = COLORS.cabinet
     const body = hex(look.main_color) ?? c.body

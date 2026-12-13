@@ -54,6 +54,18 @@ export const DEFAULT_FURNITURE = [
   { id: 'family-tv', kind: 'cabinet', name: 'TV over the fireplace', level: 'L1', x: 0.38, y: 8, w: 57, d: 3, h: 90, rot: 270, look: { form: 'tv' } },
   { id: 'family-aquarium', kind: 'cabinet', name: 'Planted aquarium', level: 'L1', x: 1.05, y: 3.5, w: 48, d: 18, h: 54, rot: 270, look: { form: 'aquarium', leg_height: 30 } },
   { id: 'family-treadmill', kind: 'cabinet', name: 'Walking treadmill', level: 'L1', x: 6.2, y: 14, w: 22, d: 56, h: 42, rot: 270, look: { form: 'treadmill' } },
+  // Powder room, from photos (Dec 2026): white shaker vanity with a blue tile
+  // backsplash and a round mirror on the left wall by the door, the toilet
+  // past it toward the window, metal flower art on the window wall, a potted
+  // grass in the far corner, gray bath mats
+  { id: 'powder-vanity', kind: 'cabinet', name: 'Sink vanity', level: 'L1', x: 37.12, y: 7.2, w: 30, d: 19, h: 34, rot: 270, look: { form: 'vanity' } },
+  { id: 'powder-mirror', kind: 'cabinet', name: 'Round mirror', level: 'L1', x: 36.38, y: 7.2, w: 24, d: 1, h: 66, rot: 270, look: { form: 'mirror' } },
+  { id: 'powder-toilet', kind: 'cabinet', name: 'Toilet', level: 'L1', x: 37.55, y: 4.6, w: 19, d: 29, h: 30, rot: 270, look: { form: 'toilet' } },
+  { id: 'powder-art', kind: 'cabinet', name: 'Metal flower wall art', level: 'L1', x: 37.15, y: 3.34, w: 14, d: 2, h: 76, rot: 0, look: { form: 'wall_art' } },
+  { id: 'powder-plant', kind: 'cabinet', name: 'Potted grass', level: 'L1', x: 39.95, y: 3.9, w: 13, d: 13, h: 44, rot: 0, look: { form: 'plant' } },
+  { id: 'powder-bin', kind: 'cabinet', name: 'Step trash can', level: 'L1', x: 38.3, y: 5.8, w: 9, d: 9, h: 13, rot: 270, look: { form: 'bin' } },
+  { id: 'powder-mat-vanity', kind: 'cabinet', name: 'Bath mat (vanity)', level: 'L1', x: 38.75, y: 7.5, w: 32, d: 20, h: 1, rot: 270, look: { form: 'rug' } },
+  { id: 'powder-mat-toilet', kind: 'cabinet', name: 'Bath mat (toilet)', level: 'L1', x: 39.5, y: 4.6, w: 17, d: 24, h: 1, rot: 270, look: { form: 'rug' } },
 ]
 
 const KEY = 'homeTwin.furniture.v1'

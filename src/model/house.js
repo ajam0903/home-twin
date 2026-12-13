@@ -1117,9 +1117,6 @@ export const FIXTURES = [
   { level: 'L1', x0: 0.25, y0: 5.8, x1: 1.4, y1: 10.2, z0: 0, z1: 4.4, color: '#9c8b7a' },
   { level: 'L1', x0: 1.38, y0: 6.9, x1: 1.45, y1: 9.1, z0: 0.4, z1: 2.9, color: '#2a2622' },
   { level: 'L1', x0: 0.25, y0: 5.4, x1: 2.9, y1: 10.6, z0: 0, z1: 0.06, color: '#8b7d6f' },
-  // Powder room
-  { level: 'L1', x0: 36.6, y0: 3.4, x1: 38.0, y1: 5.0, z0: 0, z1: 1.3, color: '#f4f5f6' },
-  { level: 'L1', x0: 36.45, y0: 6.0, x1: 38.0, y1: 7.6, z0: 0, z1: 2.8, color: '#f4f5f6' },
   // Laundry room: washer and dryer side by side in the alcove behind the pantry,
   // fronts facing the door, under a wire shelf across the back wall (photo)
   { level: 'L1', x0: 40.95, y0: 5.85, x1: 43.25, y1: 8.15, z0: 0, z1: 3.2, color: '#f2f3f5', name: 'Washer' },
