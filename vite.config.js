@@ -54,7 +54,8 @@ function packModels() {
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const name = PACKS.find((n) => new URL(req.url, 'http://localhost').pathname === `/model/${n}.pack`)
+        const path = (req.url ?? '').split('?')[0]
+        const name = PACKS.find((n) => path === `/model/${n}.pack`)
         if (!name) return next()
         try {
           const file = await packed(name)
