@@ -47,7 +47,9 @@ const NORTH_RAD = THREE.MathUtils.degToRad(SITE.northDeg)
 const NORTH = new THREE.Vector3(-Math.sin(NORTH_RAD), 0, -Math.cos(NORTH_RAD))
 // Items on the lot live on the pseudo level 'site', shown with the whole house.
 const modeOf = (level) => (level === 'site' ? 'exterior' : level)
-const CUT_HEIGHT = 4.5
+// The cutaway is at 4'-6", less half an inch: the upper cabinets start at
+// exactly 4'-6", and a surface right at the cut flickers
+const CUT_HEIGHT = 4.5 - 0.04
 // Where to aim and how much to fit for each floor.
 const LEVEL_FRAME = {
   L1: { cx: 28.5, cz: 9, r: 38 }, // includes the deck behind the house
