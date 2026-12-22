@@ -4,7 +4,6 @@ import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRe
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { buildHouse } from './buildHouse.js'
 import { buildFurniturePiece } from './furniture.js'
 import { moveFurniture } from '../model/furniture.js'
@@ -12,6 +11,12 @@ import { loadMayaModel, appMaterial, fixVertexColors } from './mayaModel.js'
 import { bakeBumpMaps } from './bakeBump.js'
 import { TEXTURE_SCALE } from './textures.js'
 import { Measure } from './measure.js'
+import { createSky, skyEnvironment, roomEnvironment } from './sky.js'
+import { Progressive } from './progressive.js'
+import { applySurface, surfaceOf, furnitureSurface, GLASS } from './surfaces.js'
+import { leavesFor } from './leaves.js'
+import { Grass } from './grass.js'
+import { layLawn } from './lawnTexture.js'
 import {
   ROOMS, ITEMS, SITE, levelById, roomById, itemById, roomFloor, roomLabelPoint, polyArea, gradeAt,
 } from '../model/house.js'
@@ -61,6 +66,8 @@ export class Viewer {
     this.furniture = []
     this.furnitureGroups = new Map()
     this.furnitureMats = new Map()
+    this.leaves = []
+    this.glass = []
     this.showFurniture = true
     this.mode = 'exterior'
     this.cut = true
@@ -87,7 +94,7 @@ export class Viewer {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.05
+    renderer.toneMappingExposure = highQuality && !lite ? 1.16 : 1.05
     container.appendChild(renderer.domElement)
     this.renderer = renderer
     // the graphics chip, shown if the view is lost
@@ -144,6 +151,7 @@ export class Viewer {
     renderer.domElement.addEventListener('webglcontextrestored', () => {
       lost.hidden = true
       labels.domElement.style.visibility = ''
+      if (this.env) this.makeReflections() // drawn on the GPU, so lost with it
       this.dirty = true
     })
     this.compassEl = compass
@@ -153,9 +161,10 @@ export class Viewer {
     const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 1000)
     this.camera = camera
 
-    // Sky and ground bounce. (An environment map was tried: its glancing
-    // reflections washed the lawn out to a pale mint.)
-    scene.add(new THREE.HemisphereLight('#eaf1ff', '#7d7462', 1.1))
+    // Sky and ground bounce. (Reflections of the sky go only to glossy
+    // surfaces, see surfaces.js: on everything, they washed out the lawn.)
+    const hemi = new THREE.HemisphereLight('#eaf1ff', '#7d7462', 1.1)
+    scene.add(hemi)
     // Late-morning sun from the front left (the camera's usual side), warm
     const sun = new THREE.DirectionalLight('#fff1dc', 2.5)
     sun.position.set(-38, 100, 70)
@@ -172,6 +181,13 @@ export class Viewer {
     sun.shadow.bias = -0.0004
     sun.shadow.normalBias = 0.03
     scene.add(sun, sun.target)
+    // The sky behind everything, and its reflection for glossy surfaces
+    if (!lite) {
+      this.sky = createSky(sun.position.clone().sub(CENTER))
+      scene.add(this.sky)
+      this.sunDir = sun.position.clone().sub(CENTER)
+      if (highQuality) this.makeReflections()
+    }
     // Cool fill from the opposite side so shaded faces keep their detail
     const fill = new THREE.DirectionalLight('#dce6ff', 0.45)
     fill.position.set(60, 50, -70)
@@ -203,7 +219,7 @@ export class Viewer {
 
     // Ambient occlusion: darkens corners, eaves, the ground under the deck and
     // where furniture meets the floor. Its normal pass honors the cutaway.
-    if (highQuality) {
+    if (highQuality && !lite) {
       const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
       const composer = new EffectComposer(renderer, target)
       composer.addPass(new RenderPass(scene, camera))
@@ -212,10 +228,21 @@ export class Viewer {
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 })
       ao.blendIntensity = 0.85
       ao.normalMaterial.side = THREE.DoubleSide
+      // the sky and the leaf cards are not solid surfaces: keep them out of
+      // the normals and depth
+      const hide = ao.overrideVisibility.bind(ao)
+      ao.overrideVisibility = () => {
+        hide()
+        if (this.sky) this.sky.visible = false
+        if (this.meadow) this.meadow.visible = false
+        for (const l of this.leaves) l.visible = false
+        if (this.grass) this.grass.group.visible = false
+      }
       composer.addPass(ao)
-      composer.addPass(new OutputPass())
       this.composer = composer
       this.aoPass = ao
+      // draws to the screen, and builds up photo-like light once the view rests
+      this.progressive = new Progressive(renderer, scene, camera, { composer, sun, hemi, fill, center: CENTER })
     }
 
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -279,14 +306,17 @@ export class Viewer {
       this.raf = requestAnimationFrame(loop)
       this.stepTween(now)
       const moved = controls.update()
+      if (moved && this.progressive) this.settle()
+      if (this.progressive) this.watchSpeed(now, moved || !!this.tween)
       if (moved || this.dirty || this.tween) {
-        if (this.composer) this.composer.render()
+        this.grass?.update(camera)
+        if (this.progressive) this.progressive.live(moved || !!this.tween)
         else renderer.render(scene, camera)
         this.measure?.placeLabels()
         labels.render(scene, camera)
         this.updateCompass()
         this.dirty = false
-      }
+      } else if (this.progressive?.resting) this.progressive.refine(now)
     }
     this.raf = requestAnimationFrame(loop)
   }
@@ -416,6 +446,11 @@ export class Viewer {
       this.aoPass.normalMaterial.clippingPlanes = this.mode === 'exterior' ? [] : [clipPlanes[this.mode]]
       this.aoPass.normalMaterial.needsUpdate = true
     }
+    const [opacity, reflect] = this.mode === 'exterior' ? GLASS.outside : GLASS.inside
+    for (const m of this.glass) {
+      m.opacity = Math.min(m.userData.opacity, opacity)
+      m.envMapIntensity = reflect
+    }
     const showPins = this.showPins !== false
     for (const l of this.roomLabels) {
       l.visible = l.userData.level === this.mode || (this.mode === 'exterior' && !!roomById[l.userData.id]?.outdoor)
@@ -524,7 +559,16 @@ export class Viewer {
     const mats = new Map()
     const material = (m, level) => {
       const key = m.uuid + (level ?? '')
-      if (!mats.has(key)) mats.set(key, appMaterial(m, extras, level ? h.clipPlanes[level] : null, { onBaked: () => (this.dirty = true) }))
+      if (!mats.has(key)) {
+        const mat = appMaterial(m, extras, level ? h.clipPlanes[level] : null, { onBaked: () => (this.dirty = true) })
+        mats.set(key, mat)
+        if (this.highQuality && !this.lite) {
+          const surface = surfaceOf(mat)
+          mat.userData.opacity = mat.opacity
+          applySurface(mat, surface, this.envFor(surface, level))
+          if (surface === 'glass') this.glass.push(mat)
+        }
+      }
       return mats.get(key)
     }
     const roomMeshes = []
@@ -586,8 +630,130 @@ export class Viewer {
     }
     this.freeUnused(oldMats)
     this.usingMaya = true
+    if (this.highQuality && !this.lite) {
+      this.addMeadow()
+      this.growLeaves()
+    } else if (!this.lite) this.dressForPhone()
     this.setFurniture(this.furniture, this.showFurniture)
     this.applyMode()
+  }
+
+  // Leaves on the trees and shrubs, a few plants per frame so the page
+  // stays responsive while they appear
+  growLeaves() {
+    const plants = []
+    for (const g of [this.house.siteGroup, this.house.woodsGroup]) g.traverse((o) => o.isMesh && plants.push(o))
+    const step = () => {
+      if (this.disposed) return
+      const t = performance.now()
+      while (plants.length && performance.now() - t < 12) {
+        const l = leavesFor(plants.shift())
+        if (l) this.leaves.push(l)
+      }
+      this.dirty = true
+      requestAnimationFrame(plants.length ? step : () => this.growGrass())
+    }
+    step()
+  }
+
+  // Phones: a lawn picture and a light coat of leaves near the house, with
+  // plain textures only (their graphics chips are fragile, see bakeBump.js)
+  dressForPhone() {
+    const lawn = this.house.siteGroup.children.find((o) => /^lawn_and_paving/.test(o.name))
+    const grass = [lawn?.material].flat().find((m) => /^mat_grass/.test(m?.name))
+    if (grass) layLawn(lawn, grass)
+    const plants = []
+    for (const g of [this.house.siteGroup, this.house.woodsGroup]) g.traverse((o) => o.isMesh && plants.push(o))
+    const inside = new Set()
+    for (const o of plants) {
+      const l = leavesFor(o, { light: true })
+      if (!l) continue
+      this.leaves.push(l)
+      for (const m of [o.material].flat()) if (/^mat_foliage/.test(m.name)) inside.add(m)
+    }
+    // the shapes behind the leaves read as their shaded inside
+    for (const m of inside) m.color.multiplyScalar(0.5)
+  }
+
+  growGrass() {
+    const lawn = this.house.siteGroup.children.find((o) => /^lawn_and_paving/.test(o.name))
+    if (this.disposed || !lawn?.isMesh) return
+    const skip = new Set([this.sky, this.meadow, this.house.woodsGroup, this.house.utilitiesGroup, ...this.leaves.map((l) => l.parent)])
+    this.grass = new Grass(this.renderer, this.scene, lawn, skip)
+    this.scene.add(this.grass.group)
+    if (this.slow) this.grass.group.visible = false
+    this.dirty = true
+  }
+
+  // The land around, fading into the haze: a wide disc just below the edge
+  // of the modeled lawn
+  addMeadow() {
+    const lawn = this.house.siteGroup.children.find((o) => /^lawn_and_paving/.test(o.name))
+    if (!lawn) return
+    const low = new THREE.Box3().setFromObject(lawn).min.y
+    const mat = applySurface(new THREE.MeshStandardMaterial({ name: 'mat_meadow', roughness: 1 }), 'meadow')
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(640, 64).rotateX(-Math.PI / 2), mat)
+    disc.position.set(CENTER.x, low - 0.6, CENTER.z)
+    disc.raycast = () => {}
+    this.meadow = disc
+    this.scene.add(disc)
+  }
+
+  // A computer that can not keep up while the view moves gives up the extras
+  // one by one: grass blades, sharp pixels, then leaves
+  watchSpeed(now, moving) {
+    const dt = now - (this.lastFrame ?? now)
+    this.lastFrame = now
+    if (!moving || document.hidden || dt > 1000) {
+      this.slowFrames = 0
+      return
+    }
+    this.slowFrames = Math.max(0, (this.slowFrames ?? 0) + (dt > 45 ? 1 : -1))
+    if (this.slowFrames < 14 || this.slow >= 3) return
+    this.slowFrames = 0
+    // Browsers hold back pages in the background as well: go by the time one
+    // picture really takes
+    const t = this.progressive.finish()
+    this.progressive.live(true)
+    if (this.progressive.finish() - t < 28) return
+    this.slow = (this.slow ?? 0) + 1
+    if (this.slow === 1 && this.grass) this.grass.group.visible = false
+    else if (this.slow <= 2) {
+      this.slow = 2
+      this.resize()
+    } else for (const l of this.leaves) l.visible = false
+  }
+
+  // The camera glides to a stop; end the glide once it moves less than half
+  // a pixel per frame, so the picture at rest starts building up sooner
+  settle() {
+    const { camera, controls } = this
+    this.lastPos ??= new THREE.Vector3()
+    const step = camera.position.distanceTo(this.lastPos)
+    this.lastPos.copy(camera.position)
+    if (step > camera.position.distanceTo(controls.target) * 0.0004) return
+    controls.enableDamping = false
+    controls.update()
+    controls.enableDamping = true
+  }
+
+  makeReflections() {
+    const old = [this.env, this.roomEnv]
+    this.env = skyEnvironment(this.renderer, this.sunDir)
+    this.roomEnv = roomEnvironment(this.renderer)
+    this.scene.traverse((o) => {
+      for (const m of [o.material].flat()) {
+        const i = m?.envMap ? old.findIndex((e) => e?.texture === m.envMap) : -1
+        if (i >= 0) m.envMap = [this.env, this.roomEnv][i].texture
+      }
+    })
+    for (const e of old) e?.dispose()
+  }
+
+  // What a glossy surface mirrors: windows and things outside the sky, the
+  // rest of the house a neutral room
+  envFor(surface, level) {
+    return (level && surface !== 'glass' ? this.roomEnv : this.env)?.texture
   }
 
   // Free the GPU copies of replaced materials and their textures (anything
@@ -613,8 +779,9 @@ export class Viewer {
   }
 
   // opts: extra material settings for one part (glass, a glossy screen)
-  furnitureMat(level, color, opts) {
-    const key = level + color + (opts ? JSON.stringify(opts) : '')
+  furnitureMat(level, color, opts, piece) {
+    const surface = this.highQuality && !this.lite && piece ? furnitureSurface(piece, color, opts) : null
+    const key = level + color + (surface ?? '') + (opts ? JSON.stringify(opts) : '')
     if (!this.furnitureMats.has(key)) {
       const glass = opts?.transparent
       this.furnitureMats.set(
@@ -624,6 +791,8 @@ export class Viewer {
           ...opts, ...(glass ? { depthWrite: false } : {}),
         }),
       )
+      // an aquarium's or table's glass keeps its own color
+      if (surface && surface !== 'glass') applySurface(this.furnitureMats.get(key), surface, this.roomEnv?.texture, { local: true })
     }
     return this.furnitureMats.get(key)
   }
@@ -639,7 +808,7 @@ export class Viewer {
     for (const f of list) {
       const lvl = levelById[f.level]
       if (!lvl) continue
-      const g = buildFurniturePiece(f, (color, opts) => this.furnitureMat(f.level, color, opts))
+      const g = buildFurniturePiece(f, (color, opts) => this.furnitureMat(f.level, color, opts, f))
       g.position.y = lvl.floor
       g.visible = show
       g.traverse((o) => {
@@ -950,11 +1119,19 @@ export class Viewer {
     if (shift) this.camera.setViewOffset(w, h, 0, shift, w, h)
     else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
+    // the build-up at rest keeps whole pictures in graphics memory: a very
+    // large window gets slightly fewer pixels
+    if (this.progressive) {
+      const full = this.slow >= 2 ? 1 : Math.min(window.devicePixelRatio, 2)
+      this.renderer.setPixelRatio(Math.min(full, Math.max(1, Math.sqrt(6e6 / (w * h)))))
+    }
     this.renderer.setSize(w, h)
     this.measure?.setResolution(w, h)
     if (this.composer) {
       this.composer.setPixelRatio(this.renderer.getPixelRatio())
       this.composer.setSize(w, h)
+      const pr = this.renderer.getPixelRatio()
+      this.progressive.setSize(Math.floor(w * pr), Math.floor(h * pr))
     }
     this.labelRenderer.setSize(w, h)
     this.dirty = true
@@ -968,6 +1145,9 @@ export class Viewer {
     cancelAnimationFrame(this.raf)
     this.resizeObserver.disconnect()
     this.controls.dispose()
+    this.progressive?.dispose()
+    this.env?.dispose()
+    this.roomEnv?.dispose()
     this.composer?.dispose()
     this.aoPass?.dispose()
     this.renderer.dispose()

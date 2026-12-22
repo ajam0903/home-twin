@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PACKS, packed } from './tools/pack-models.mjs'
 
 const EXPORT_DIR = fileURLToPath(new URL('./maya/export/', import.meta.url))
 const ALLOWED = /^(scene\.json|scene\.bin|textures\/[A-Za-z0-9_-]+\.png)$/
@@ -42,8 +43,41 @@ function mayaExport() {
   }
 }
 
+// The packed models the app downloads: made from public/model/*.fbx on request
+// in development, and into dist/model on every build
+function packModels() {
+  let outDir
+  return {
+    name: 'home-twin-pack-models',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const name = PACKS.find((n) => new URL(req.url, 'http://localhost').pathname === `/model/${n}.pack`)
+        if (!name) return next()
+        try {
+          const file = await packed(name)
+          res.setHeader('Content-Type', 'application/octet-stream')
+          res.setHeader('Content-Length', file.length)
+          res.setHeader('Cache-Control', 'no-cache')
+          res.end(file)
+        } catch (err) {
+          server.config.logger.error(`Packing ${name}: ${err.message}`)
+          res.statusCode = 404
+          res.end()
+        }
+      })
+    },
+    async closeBundle() {
+      if (this.meta.watchMode) return
+      for (const name of PACKS) await writeFile(join(outDir, 'model', `${name}.pack`), await packed(name))
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), mayaExport()],
+  plugins: [react(), mayaExport(), packModels()],
   // Localhost only by default. To test on a phone on the same network,
   // opt in for that run: `npm run dev -- --host`.
   server: { port: Number(process.env.PORT) || 5180 },

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
+import { canUnpack, loadPack } from './unpack.js'
 import { bakeWhenReady } from './bakeBump.js'
 import { TEXTURE_SCALE } from './textures.js'
 import { LAWN_COLOR, ASPHALT_COLOR } from './buildHouse.js'
@@ -8,7 +8,10 @@ import { LAWN_COLOR, ASPHALT_COLOR } from './buildHouse.js'
 // settings in public/model/materials.json (see tools/maya/home_twin.py), and
 // the woods on the neighboring lots in woods.fbx (woods_phone.fbx, a reduced
 // copy, on phones). Returns null when there is no Maya model; the app then
-// builds the house from the plans as before. Without a woods file the app
+// builds the house from the plans as before. The app downloads small packed
+// copies of the FBX files (tools/pack-models.mjs makes them at build time) and
+// the FBX itself only if a packed one is missing or can not be read.
+// Without a woods file the app
 // keeps generating the woods.
 
 const BASE = `${import.meta.env.BASE_URL}model/`
@@ -23,7 +26,6 @@ export async function loadMayaModel({ phone = false, woods: withWoods = true, on
   } catch {
     return null
   }
-  const loader = new FBXLoader()
   const loaded = {}
   const total = {}
   const progress = (file) => (e) => {
@@ -32,12 +34,22 @@ export async function loadMayaModel({ phone = false, woods: withWoods = true, on
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0)
     if (Object.keys(total).length) onProgress?.(Math.min(1, sum(loaded) / sum(total)))
   }
-  const load = (file) => loader.loadAsync(`${BASE}${file}`, progress(file))
+  const load = async (name) => {
+    if (canUnpack) {
+      try {
+        return await loadPack(`${BASE}${name}.pack`, progress(name))
+      } catch (err) {
+        console.warn(`${name}.pack not used:`, err)
+      }
+    }
+    const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js')
+    return new FBXLoader().loadAsync(`${BASE}${name}.fbx`, progress(name))
+  }
   // a missing file comes back as the app's HTML page, which fails to parse
   const optional = (file) => load(file).catch(() => null)
   const [fbx, woods] = await Promise.all([
-    load('house.fbx'),
-    withWoods ? optional(phone ? 'woods_phone.fbx' : 'woods.fbx') : null,
+    load('house'),
+    withWoods ? optional(phone ? 'woods_phone' : 'woods') : null,
   ])
   return { fbx, woods, extras }
 }

@@ -23,6 +23,24 @@ The siding laps and shingle courses are painted into their color textures when t
 Pixel 10's PowerVR GPU the bump shader drew the walls black and, while the view moved, crashed
 Chrome's GPU process (after a few crashes Chrome stops giving the page 3D until it is restarted).
 
+### How it looks real without a long wait
+
+On computers (a mouse and a large enough screen), all made on the device, nothing extra to download:
+
+- `progressive.js`: when the view rests, the picture is averaged over up to 160 passes with the sky
+  light coming from a different direction each time, for soft shadows and clean edges. While it
+  moves, the quicker picture with ambient occlusion shows.
+- `surfaces.js`: wood grain, shingle granules, leather, carpet, stone and glass computed in the
+  shader; `sky.js`, `leaves.js` and `grass.js` add the sky, leaves and blades of grass.
+- A computer that can not keep up drops the grass, then sharp pixels, then the leaves.
+
+Phones get the sky, a drawn lawn (`lawnTexture.js`) and a light coat of leaves on the trees near the
+house, with plain textures only. Light mode has none of this.
+
+The app downloads packed copies of the Maya models (`house.pack` and so on, about a sixth of the
+FBX size). `tools/pack-models.mjs` makes them by itself in the dev server and on every build, so
+exporting from Maya works as before. The FBX is used only if a packed file can not be read.
+
 If a browser drops the 3D view anyway (low graphics memory, a driver reset), the app says so, shows the
 graphics chip and when it happened, and from then on that device starts in light mode: no
 shadows, 1x pixels, no background woods. `?lite=0` turns light mode off again, `?lite=1` forces it.
